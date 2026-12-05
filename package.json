@@ -1,0 +1,15 @@
+{
+  "name": "claimguard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ClaimGuard: an AI agent that helps Etsy sellers answer buyer Help requests (DS 5320 P4 class prototype)",
+  "scripts": {
+    "start": "electron app",
+    "package:mac": "electron-packager app ClaimGuard --platform=darwin --arch=arm64 --icon=assets/icon.icns --app-bundle-id=edu.virginia.ds.claimguard --out=dist --overwrite",
+    "package:mac-intel": "electron-packager app ClaimGuard --platform=darwin --arch=x64 --icon=assets/icon.icns --app-bundle-id=edu.virginia.ds.claimguard --out=dist --overwrite"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.0",
+    "electron": "45.3.4"
+  }
+}

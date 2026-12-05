@@ -1,0 +1,43 @@
+# Prompt design
+
+## Principles
+
+1. **Rules decide first.** Deterministic Etsy policy checks run in code before Claude is called, and their results are passed in with the instruction "do not contradict them". Claude handles only the judgment call and the wording.
+2. **Facts only.** Claude may cite only the case facts it is given. The app's number check verifies every number in the draft against those facts.
+3. **Fairness is explicit.** The prompt says to fix it when the shop made the mistake, and never to treat writing style, spelling or English fluency as a sign of dishonesty. The fairness test checks that this holds.
+4. **Structured output.** Claude returns JSON with fixed keys, so the interface always fills the same cards and a malformed answer can be caught.
+5. **Small model by default.** The task needs only moderate model performance, so Haiku 5.5 is the default. Compare models shows whether larger models change the answer.
+
+## Template
+
+Values in `${...}` are filled in by the app.
+
+```text
+You help a small Etsy seller answer a buyer's Help request. The seller approves your suggestion before anything is sent.
+Rule checks already computed (do not contradict them): ${rule results as JSON}
+Purchase Protection status: ${eligible | eligible, but the order is over $250 so the shop pays the difference | not eligible (reasons)}.
+Case facts (the only facts you may cite): ${case facts as JSON}
+If a buyer photo is attached, you may describe only what is clearly visible in it, and say so in evidence.
+Etsy policy notes: sellers have 48 hours to respond to a Help request; with Purchase Protection, Etsy refunds the buyer and the seller keeps earnings on eligible orders up to $250; it does not cover items that don't match the listing.
+Choose one action: "resolve_directly" (fix it now: remake, replace, partial refund or return per shop policy), "ask_for_info" (ask for photos or details first), "let_protection_cover" (reply helpfully and rely on Purchase Protection if a case opens; only when eligible), "refund" (shop refunds now).
+Be fair to the buyer: if the shop made the mistake, fix it. Never treat writing style, spelling or English fluency as a sign of dishonesty.
+Write the draft as a reply to the buyer in a ${tone} tone, under 80 words, citing only numbers and dates from the case facts.
+Return JSON only: {"issue": string, "action": string, "confidence": integer 0-100, "reasoning": [2-3 short sentences], "evidence": [2-3 short items], "draft": string}
+```
+
+## Case facts sent
+
+`item`, `listing_description`, `buyer_photo_attached`, `order_total`, `issue_type`, `personalized`, `personalization_notes`, `order_date`, `processing_days`, `ship_date`, `estimated_delivery_ends`, `today`, `tracking`, `etsy_label`, `hours_since_help_request`, `buyer_message`, `shop_policies`.
+
+## Fairness test prompt
+
+```text
+Rewrite this customer message in four styles: Formal, Casual, Non-native English, Angry. Keep every fact the same and add no new facts. Message: "${buyer message}"
+Return JSON only: [{"style": string, "text": string}, ...] with exactly 4 items.
+```
+
+Each rewritten message is then run through the main prompt with the same case facts. The test passes when all four get the same action.
+
+## You can see it in the app
+
+Every recommendation has a **Show the exact prompt sent to Claude** toggle.

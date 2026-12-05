@@ -1,0 +1,8 @@
+{
+  "name": "claimguard",
+  "productName": "ClaimGuard",
+  "version": "1.0.0",
+  "description": "Help request agent for Etsy sellers (class prototype)",
+  "main": "main.js",
+  "author": "P4 team"
+}

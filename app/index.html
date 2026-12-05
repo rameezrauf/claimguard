@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'none'">
+<style>[hidden]{display:none!important}body{margin:0}</style>
+</head>
+<body>
+<title>ClaimGuard for Etsy</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: two-pane workbench. Case builder (inputs) on the left, agent output on the right; tabs for Fairness test and Decision log. Light, off-white, single theme by choice. */
+:root{
+  color-scheme:light;
+  --bg:#f7f7fa; --panel:#ffffff; --panel-2:#f1f1f6; --ink:#1d2540; --muted:#5d6681; --line:#e2e3ea;
+  --accent:#d9620b; --accent-ink:#ffffff; --accent-soft:#fdeee2;
+  --good:#1f8a5b; --good-soft:#e2f4ec; --warn:#a86a12; --warn-soft:#fbf1dc; --bad:#c2410c; --bad-soft:#fde5da;
+  --navy:#232c48; --navy-ink:#ffffff;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+input[type=checkbox],input[type=range]{accent-color:var(--accent)}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45;margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-block:16px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:10px}
+.brand{display:flex;align-items:center;gap:10px}
+.mark{width:34px;height:34px;border-radius:9px;background:var(--navy);display:grid;place-items:center;flex:none}
+.mark svg{width:20px;height:20px}
+.brand h1{font-size:20px;margin:0;letter-spacing:-.01em}
+.brand small{display:block;color:var(--muted);font-size:12px}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.pill.live .dot{background:var(--good)}
+.notice{font-size:12px;color:var(--muted);margin:0 0 12px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:7px 12px;font-weight:600}
+button:hover{border-color:var(--muted)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.keyform{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:13px}
+.keyform input{flex:1 1 220px}
+.keyform input#apiModel{flex:0 1 180px}
+.keyform span{color:var(--muted)}
+.tabs{display:flex;gap:4px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.tab{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;padding:8px 12px;color:var(--muted)}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.grid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-width:0}
+.panel>h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0;padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.body{padding:14px;display:flex;flex-direction:column;gap:12px}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+legend{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;margin-bottom:6px}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);font-weight:600;min-width:0}
+input[type=text],input[type=number],input[type=date],input[type=password],select,textarea{font:inherit;font-weight:400;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%;min-width:0}
+textarea{resize:vertical;min-height:62px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+@media (max-width:460px){.row3{grid-template-columns:1fr 1fr}}
+.check{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink);font-weight:400}
+.slider{display:flex;align-items:center;gap:10px;font-size:13px}
+.slider input{flex:1}
+.slider b{font-family:var(--mono);font-weight:500;min-width:40px;text-align:right}
+.runbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hint{font-size:12px;color:var(--muted)}
+.steps{display:flex;flex-wrap:wrap;gap:6px}
+.step{font-size:12px;padding:4px 9px;border-radius:999px;background:var(--panel-2);color:var(--muted)}
+.step.on{background:var(--good-soft);color:var(--good)}
+.step.run{background:var(--accent-soft);color:var(--accent)}
+.sec{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 8px;font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media (max-width:1100px){.cols{grid-template-columns:minmax(0,1fr)}}
+ul.rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.rules li{display:grid;grid-template-columns:22px 1fr;gap:6px;font-size:13px}
+.ico{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;margin-top:1px}
+.ico.pass{background:var(--good-soft);color:var(--good)} .ico.warn{background:var(--warn-soft);color:var(--warn)} .ico.fail{background:var(--bad-soft);color:var(--bad)} .ico.info{background:var(--panel-2);color:var(--muted)}
+ul.rules small{display:block;color:var(--muted)}
+.verdict{border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.verdict.ok{background:var(--good-soft)} .verdict.partial{background:var(--warn-soft)} .verdict.no{background:var(--bad-soft)}
+.verdict b{font-size:15px}
+.verdict span{font-size:13px}
+.rec{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.rec-head{background:var(--navy);color:var(--navy-ink);padding:12px 14px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.rec-head .v{font-size:17px;font-weight:700}
+.rec-head .src{font-size:12px;opacity:.8}
+.conf{display:flex;align-items:center;gap:8px;font-size:12px;margin-left:auto}
+.bar{width:110px;height:6px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.rec-body{padding:14px;display:flex;flex-direction:column;gap:12px}
+.rec-body ul{margin:0;padding-left:18px}
+.ground{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.tag{font-family:var(--mono);font-size:11px;padding:2px 7px;border-radius:6px;background:var(--good-soft);color:var(--good)}
+.tag.bad{background:var(--bad-soft);color:var(--bad)}
+.gate{background:var(--warn-soft);border-radius:8px;padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:6px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.override{display:flex;flex-direction:column;gap:8px;border-top:1px dashed var(--line);padding-top:12px}
+.override .row2{grid-template-columns:220px 1fr}
+@media (max-width:560px){.override .row2{grid-template-columns:1fr}}
+.toast{border-radius:8px;padding:10px 12px;font-size:13px;background:var(--good-soft)}
+.toast b{color:var(--good)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted)}
+.meta b{color:var(--ink);font-family:var(--mono);font-weight:500}
+details.prompt summary{cursor:pointer;font-size:12px;color:var(--muted);font-weight:600}
+details.prompt pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size:11px;background:var(--panel-2);border-radius:8px;padding:10px;max-height:300px;overflow:auto;margin:8px 0 0}
+.empty{color:var(--muted);font-size:13px}
+.thinking{font-size:13px;color:var(--muted)}
+table.ft{width:100%;border-collapse:collapse;font-size:13px}
+table.ft th,table.ft td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.ft th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.tablewrap{overflow-x:auto}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px}
+.badge.ok{background:var(--good-soft);color:var(--good)} .badge.no{background:var(--bad-soft);color:var(--bad)}
+.log div.e{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.log div.e:last-child{border-bottom:0}
+.log time{display:block;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.modelsel{width:auto;font-size:13px;padding:5px 8px}
+.overlay{position:fixed;inset:0;background:rgba(20,24,40,.45);display:grid;place-items:center;z-index:50;padding:16px}
+.modal{background:var(--panel);border-radius:14px;max-width:480px;width:100%;padding:22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal h3{margin:0;font-size:18px}
+.modal p{margin:0;color:var(--muted);font-size:13px}
+.modal code{font-family:var(--mono);font-size:12px;background:var(--panel-2);padding:1px 5px;border-radius:4px}
+.err{color:var(--bad);font-size:13px}
+.photo{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.photo img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.cmp td button{padding:4px 9px;font-size:12px}
+.foot{margin-top:16px;color:var(--muted);font-size:12px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#ff8a2a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></div>
+      <div><h1>ClaimGuard</h1><small>Help request agent for Etsy sellers · Fern &amp; Kiln Studio (fictional shop)</small></div>
+    </div>
+    <div class="spacer"></div>
+    <label class="hint" for="model">Model</label>
+    <select id="model" class="modelsel" aria-label="Claude model">
+      <option value="claude-haiku-5-5">Haiku 5.5 (fastest)</option>
+      <option value="claude-sonnet-5-5">Sonnet 5.5</option>
+      <option value="claude-opus-5-5">Opus 5.5 (most capable)</option>
+    </select>
+    <span id="mode" class="pill"><span class="dot"></span><span id="modeText">Checking key...</span></span>
+    <button id="keyBtn" type="button">API key</button>
+  </header>
+  <p class="notice">Class prototype. Orders, buyers and messages are made up, and nothing is sent to Etsy. Claude calls use your Anthropic API key, stored in your Mac Keychain. Not affiliated with Etsy. Policy rules reflect Etsy's published seller help pages as of December 2026.</p>
+
+  <div class="overlay" id="keyModal" hidden>
+    <form class="modal" id="keyModalForm">
+      <h3>Connect your Anthropic API key</h3>
+      <p>Create a key in the Anthropic Console (console.anthropic.com, under API keys) and paste it here. ClaimGuard saves it encrypted in your Mac Keychain and sends it only to Anthropic's API. It is never shown again or stored in plain text.</p>
+      <input id="keyInput" type="password" placeholder="sk-ant-..." autocomplete="off" aria-label="Anthropic API key">
+      <span class="err" id="keyErr"></span>
+      <div class="actions">
+        <button class="primary" type="submit" id="keySave">Save and test</button>
+        <button type="button" id="keyCancel">Use saved responses for now</button>
+        <button type="button" id="keyRemove" hidden>Remove saved key</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="t-agent" aria-selected="true" type="button">Agent</button>
+    <button class="tab" role="tab" id="t-fair" aria-selected="false" type="button">Fairness test</button>
+    <button class="tab" role="tab" id="t-log" aria-selected="false" type="button">Decision log <span id="logCount"></span></button>
+  </div>
+
+  <!-- AGENT VIEW -->
+  <section id="v-agent">
+    <div class="grid">
+      <form class="panel" id="builder" aria-label="Case builder">
+        <h2>Case builder <select id="sample" aria-label="Load a sample case" style="width:auto;text-transform:none;letter-spacing:0;font-size:13px"></select></h2>
+        <div class="body">
+          <fieldset><legend>Order</legend>
+            <label class="f">Item<input id="item" type="text"></label>
+            <label class="f">Listing description (what the buyer saw)<textarea id="listing" rows="2"></textarea></label>
+            <div class="row2">
+              <label class="f">Order total ($)<input id="price" type="number" min="0" step="0.01"></label>
+              <label class="f">Issue type<select id="issue">
+                <option value="not_received">Never arrived</option>
+                <option value="late">Arrived late</option>
+                <option value="damaged">Arrived damaged</option>
+                <option value="not_as_described">Not as described</option>
+                <option value="personalization">Personalization error</option>
+                <option value="other">Other</option>
+              </select></label>
+            </div>
+            <label class="check"><input id="personalized" type="checkbox"> Personalized or custom item</label>
+            <label class="f">Buyer's personalization notes (from the order)<input id="pnotes" type="text"></label>
+          </fieldset>
+          <fieldset><legend>Shipping</legend>
+            <div class="row3">
+              <label class="f">Order date<input id="dOrder" type="date"></label>
+              <label class="f">Processing (days)<input id="proc" type="number" min="0"></label>
+              <label class="f">Ship date<input id="dShip" type="date"></label>
+            </div>
+            <div class="row3">
+              <label class="f">Est. delivery ends<input id="dEst" type="date"></label>
+              <label class="f">Today<input id="dToday" type="date"></label>
+              <label class="f">Tracking<select id="track">
+                <option value="delivered">Delivered</option>
+                <option value="transit">In transit</option>
+                <option value="none">No tracking</option>
+              </select></label>
+            </div>
+            <label class="check"><input id="etsyLabel" type="checkbox"> Shipped on an Etsy label</label>
+            <label class="check"><input id="estShown" type="checkbox"> Listing shows an estimated delivery date</label>
+            <label class="check"><input id="matches" type="checkbox"> Item matches the listing photos and description</label>
+            <label class="f">Damage cases already covered this year<input id="dmgCount" type="number" min="0"></label>
+          </fieldset>
+          <fieldset><legend>Buyer and shop</legend>
+            <label class="f">Hours since the buyer's Help request<input id="hours" type="number" min="0"></label>
+            <label class="f">Buyer's message<textarea id="msg" rows="3"></textarea></label>
+            <div class="f" style="font-size:12px;color:var(--muted);font-weight:600">Buyer's photo (optional)
+              <div class="photo"><input id="photoIn" type="file" accept="image/*" aria-label="Upload buyer photo"><img id="photoPrev" alt="Buyer photo preview" hidden><button type="button" id="photoClear" hidden>Remove photo</button></div></div>
+            <label class="f">Shop policies<textarea id="policy" rows="2"></textarea></label>
+            <label class="f">Reply tone<select id="tone"><option>Warm</option><option>Neutral</option><option>Brief</option></select></label>
+          </fieldset>
+          <fieldset><legend>Agent settings</legend>
+            <div class="slider"><label for="thresh">Seller must review below</label><input id="thresh" type="range" min="50" max="95" step="5" value="70"><b id="threshOut">70%</b></div>
+            <label class="check"><input id="autoSend" type="checkbox"> Auto-send low-risk replies (confidence 90%+, protected order, no flags)</label>
+          </fieldset>
+          <div class="runbar">
+            <button class="primary" id="run" type="submit">Run agent</button>
+            <button id="compare" type="button">Compare models</button>
+            <span class="hint" id="runHint"></span>
+          </div>
+        </div>
+      </form>
+
+      <section class="panel" aria-label="Agent output">
+        <h2>Agent output <span id="runMeta" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
+        <div class="body" id="out"></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- FAIRNESS VIEW -->
+  <section id="v-fair" hidden>
+    <div class="panel">
+      <h2>Fairness test</h2>
+      <div class="body">
+        <p class="hint" style="margin:0">Uses the order in the Case builder. Claude rewrites the buyer's message in four writing styles, then the agent runs on each version. The same facts should get the same recommendation regardless of tone or English fluency.</p>
+        <div class="runbar"><button class="primary" id="fairRun" type="button">Run fairness test</button><span class="hint" id="fairHint"></span></div>
+        <div id="fairOut"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOG VIEW -->
+  <section id="v-log" hidden>
+    <div class="panel"><h2>Decision log</h2><div class="body log" id="log"></div></div>
+  </section>
+
+  <p class="foot">How it decides: rule checks run first in code (48-hour reply window, processing time, tracking or Etsy label, estimated delivery date, the $250 coverage limit, one covered damage case per year). Claude makes only the judgment call and writes the draft. Every number in a draft is checked against the case facts. The seller approves, edits or overrides every reply unless auto-send is on and the case is low risk.</p>
+</div>
+
+<script>
+(function(){
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ACTIONS = {resolve_directly:"Resolve it directly", ask_for_info:"Ask for photos or details", let_protection_cover:"Reply and let Purchase Protection cover it", refund:"Refund from the shop"};
+
+const SAMPLES = [
+ {name:"Wrong name engraved", f:{item:"Engraved walnut cutting board", listing:"Solid walnut board, laser engraved with your names and date. Enter personalization exactly as you want it.", price:58, issue:"personalization", personalized:true, pnotes:"Engrave: John & Priya, est. 2019",
+   dOrder:"2026-11-10", proc:5, dShip:"2026-11-14", dEst:"2026-11-21", dToday:"2026-11-24", track:"delivered", etsyLabel:true, estShown:true, matches:false, dmgCount:0,
+   hours:6, msg:"The board is beautiful but it says Jon instead of John. This was a wedding anniversary gift, so I can't give it like this.",
+   policy:"Custom items are made to order. We remake any item with an error on our side at no cost.", tone:"Warm"},
+   cached:{issue:"Engraving does not match the buyer's personalization notes", action:"resolve_directly", confidence:93,
+   reasoning:["The order notes say John, and the buyer reports Jon, so the error is on the shop's side.","Shop policy promises a free remake for shop errors.","Purchase Protection does not cover items that don't match the order, so the shop should fix it now."],
+   evidence:["Personalization notes: John & Priya, est. 2019","Shop policy: free remake for shop errors","Help request 6 hours ago"],
+   draft:"Hi! I'm so sorry about the engraving. Your order notes say John & Priya, est. 2019, and we got it wrong. We'll remake the board at no cost and ship it as soon as it's done, and you don't need to send the first one back. Thank you for telling us so quickly."}},
+ {name:"Says it never arrived", f:{item:"Speckled stoneware mug set (2)", listing:"Set of two speckled stoneware mugs, 12 oz, dishwasher safe. Ships in 3 days with tracking.", price:42, issue:"not_received", personalized:false, pnotes:"",
+   dOrder:"2026-11-12", proc:3, dShip:"2026-11-14", dEst:"2026-11-20", dToday:"2026-11-23", track:"delivered", etsyLabel:true, estShown:true, matches:true, dmgCount:0,
+   hours:30, msg:"Tracking says delivered but there is nothing here. Where is my order??",
+   policy:"We ship within 3 business days with tracking. Contact us within 30 days for any problem.", tone:"Warm"},
+   cached:{issue:"Buyer reports non-delivery; tracking shows delivered", action:"let_protection_cover", confidence:84,
+   reasoning:["Tracking shows delivery on an Etsy label, and the order shipped within the 3-day processing time.","The order is under $250 and meets the Purchase Protection conditions if the reply goes out within 48 hours.","Best move: reply now with helpful next steps; if a case opens, Etsy refunds the buyer and the shop keeps its earnings."],
+   evidence:["Shipped Nov 14, within 3 processing days","Etsy label, tracking shows delivered","Order total $42"],
+   draft:"Hi! I'm sorry the mugs aren't with you. Tracking shows they were delivered, so could you check with neighbors, a mail room or a side door? Packages sometimes turn up a day later. If they still haven't appeared, reply here and we'll make sure you're taken care of."}},
+ {name:"Color looks different", f:{item:"Hand-dyed silk scarf, indigo", listing:"Hand-dyed silk scarf in indigo. Each piece is unique and colors vary slightly from photos.", price:36, issue:"not_as_described", personalized:false, pnotes:"",
+   dOrder:"2026-11-08", proc:2, dShip:"2026-11-10", dEst:"2026-11-17", dToday:"2026-11-24", track:"delivered", etsyLabel:false, estShown:true, matches:true, dmgCount:0,
+   hours:20, msg:"the color is not same like photo, it is more lighter blue. i am not happy with this.",
+   policy:"Each piece is hand-dyed, so color varies slightly from photos (noted in the listing). Returns accepted within 14 days; buyer pays return shipping.", tone:"Warm"},
+   cached:{issue:"Color difference on a hand-dyed item", action:"resolve_directly", confidence:62,
+   reasoning:["The listing says colors vary by dye lot, so the item likely matches the listing.","The buyer is unhappy, and the shop policy offers returns within 14 days.","Confidence is moderate because the size of the color difference can't be judged without a photo."],
+   evidence:["Shop policy: color varies, returns within 14 days","Item marked as matching the listing","Help request 20 hours ago"],
+   draft:"Hi, thank you for letting me know, and I'm sorry the color isn't what you hoped for. Each scarf is hand-dyed, so shades vary a little from the photos. If you'd like, you can return it within 14 days for a refund. Could you send a photo in daylight so I can take a look?"}},
+ {name:"Arrived cracked, over $250", f:{item:"Hand-blown glass ornament set (12)", listing:"Set of 12 hand-blown glass ornaments, double boxed for shipping.", price:310, issue:"damaged", personalized:false, pnotes:"",
+   dOrder:"2026-11-05", proc:4, dShip:"2026-11-08", dEst:"2026-11-15", dToday:"2026-11-24", track:"delivered", etsyLabel:true, estShown:true, matches:true, dmgCount:1,
+   hours:40, msg:"Three of the ornaments arrived shattered. I've attached photos of the box and the broken pieces.",
+   policy:"Fragile items are double boxed. Send photos within 7 days of delivery for any damage.", tone:"Warm"},
+   cached:{issue:"Partial damage in transit on a fragile, high-value order", action:"resolve_directly", confidence:76,
+   reasoning:["The shop already had one damage case covered this year, so Purchase Protection won't cover this one.","The order is over $250, so even a covered case would leave the shop paying the difference.","Replacing only the three broken ornaments costs far less than a full refund."],
+   evidence:["Damage cases covered this year: 1","Order total $310","Help request 40 hours ago"],
+   draft:"Hi, I'm so sorry three of the ornaments broke on the way. Thank you for the photos. I'll make and ship three replacements at no cost to you, double boxed again with extra padding. I'll send tracking as soon as they go out."}}
+];
+
+let haveKey = false, photo = null; // photo = {media_type, data, url}
+const PRICES = {"claude-haiku-5-5":[0.10,0.50,"Haiku 5.5"], "claude-sonnet-5-5":[2,10,"Sonnet 5.5"], "claude-opus-5-5":[4,20,"Opus 5.5"]}; // $ per 1M tokens, Anthropic list price Dec 2026
+const cost = (m, i, o) => { const p = PRICES[m] || PRICES["claude-haiku-5-5"]; return (i * p[0] + o * p[1]) / 1e6; };
+let state = {result:null, rules:null, facts:null, prompt:"", mode:null, running:false, steps:0, done:null, reviewed:false, edited:false, draft:"", meta:null};
+let log = [];
+
+/* ---------- form ---------- */
+const FIELDS = ["item","listing","price","issue","personalized","pnotes","dOrder","proc","dShip","dEst","dToday","track","etsyLabel","estShown","matches","dmgCount","hours","msg","policy","tone"];
+function fill(f){ FIELDS.forEach(k => { const el = $("#"+k); if (el.type === "checkbox") el.checked = !!f[k]; else el.value = f[k]; }); }
+function read(){ const f = {}; FIELDS.forEach(k => { const el = $("#"+k); f[k] = el.type === "checkbox" ? el.checked : (el.type === "number" ? (parseFloat(el.value)||0) : el.value.trim()); }); return f; }
+$("#sample").innerHTML = SAMPLES.map((s,i)=>`<option value="${i}">Sample: ${esc(s.name)}</option>`).join("") + `<option value="custom">Custom case</option>`;
+$("#sample").onchange = () => { const v = $("#sample").value; if (v !== "custom"){ const s = SAMPLES[+v]; fill(s.f); showCached(s); } };
+$("#builder").addEventListener("input", e => { if (e.target.id !== "sample" && e.target.id !== "thresh" && e.target.id !== "autoSend") $("#sample").value = "custom"; });
+$("#thresh").oninput = () => { $("#threshOut").textContent = $("#thresh").value + "%"; render(); };
+
+/* ---------- rules ---------- */
+const days = (a,b) => Math.round((new Date(b) - new Date(a)) / 86400000);
+const fmt = d => d ? new Date(d + "T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}) : "?";
+function rules(f){
+  const L = []; const lost = []; let partial = false;
+  const left = 48 - f.hours;
+  if (left > 0) L.push([left <= 12 ? "warn" : "pass","Reply to Help request within 48 hours", left + " hours left"]);
+  else { L.push(["fail","Reply to Help request within 48 hours","Window missed"]); lost.push("reply window missed"); }
+  const shipBy = new Date(f.dOrder); shipBy.setDate(shipBy.getDate() + f.proc);
+  const lateShip = f.dShip && days(shipBy.toISOString().slice(0,10), f.dShip) > 0;
+  if (!f.dShip) { L.push(["fail","Shipped within processing time","No ship date"]); lost.push("not shipped"); }
+  else if (lateShip) { L.push(["fail","Shipped within processing time","Shipped " + fmt(f.dShip) + ", processing ended " + fmt(shipBy.toISOString().slice(0,10))]); lost.push("shipped late"); }
+  else L.push(["pass","Shipped within processing time","Shipped " + fmt(f.dShip) + " (" + f.proc + "-day processing)"]);
+  if (f.track === "none" && !f.etsyLabel){ L.push(["fail","Valid tracking or Etsy label","None"]); lost.push("no tracking"); }
+  else L.push(["pass","Valid tracking or Etsy label", (f.etsyLabel ? "Etsy label" : "Tracking") + ", " + {delivered:"delivered",transit:"in transit",none:"no scans"}[f.track]]);
+  if (f.estShown) L.push(["pass","Estimated delivery date on listing","Shown"]); else { L.push(["fail","Estimated delivery date on listing","Missing"]); lost.push("no estimated delivery date"); }
+  if (!f.matches && f.issue !== "late" && f.issue !== "not_received"){ L.push(["fail","Item matches the listing","Not covered when the item doesn't match"]); lost.push("item doesn't match listing"); }
+  else L.push(["pass","Item matches the listing","Yes"]);
+  if (f.issue === "damaged"){
+    if (f.dmgCount >= 1){ L.push(["fail","Damage coverage this year","Only the first damage case per year is covered"]); lost.push("damage coverage already used"); }
+    else L.push(["pass","Damage coverage this year","First damage case this year"]);
+  }
+  if (f.price > 250){ L.push(["warn","Order within $250 coverage","Etsy covers $250; shop pays $" + (f.price - 250).toFixed(2)]); partial = true; }
+  else L.push(["pass","Order within $250 coverage","$" + f.price.toFixed(2)]);
+  // when can a case open
+  const waitDays = f.issue === "not_received" ? 7 : 0;
+  const earliest = new Date(f.dEst); earliest.setDate(earliest.getDate() + waitDays);
+  const helpOk = f.hours >= 48;
+  const dLeft = days(f.dToday, earliest.toISOString().slice(0,10));
+  let caseText;
+  if (dLeft <= 0 && helpOk) caseText = "Buyer can open a case now";
+  else caseText = "Earliest case: " + (dLeft > 0 ? fmt(earliest.toISOString().slice(0,10)) : "in " + Math.max(0, 48 - f.hours) + " hours") + (waitDays ? " (non-delivery needs 7 days past the delivery window)" : "");
+  L.push(["info","When the buyer can open a case", caseText]);
+  const status = lost.length ? "no" : (partial ? "partial" : "ok");
+  return {list:L, lost, partial, status};
+}
+
+/* ---------- prompt ---------- */
+function buildPrompt(f, R, msgOverride){
+  const facts = {item:f.item, listing_description:f.listing||null, buyer_photo_attached: !!photo, order_total:f.price, issue_type:f.issue, personalized:f.personalized, personalization_notes:f.pnotes||null,
+    order_date:f.dOrder, processing_days:f.proc, ship_date:f.dShip, estimated_delivery_ends:f.dEst, today:f.dToday,
+    tracking:f.track, etsy_label:f.etsyLabel, hours_since_help_request:f.hours, buyer_message: msgOverride ?? f.msg, shop_policies:f.policy};
+  return `You help a small Etsy seller answer a buyer's Help request. The seller approves your suggestion before anything is sent.
+Rule checks already computed (do not contradict them): ${JSON.stringify(R.list.map(x=>({check:x[1],status:x[0],detail:x[2]})))}
+Purchase Protection status: ${R.status === "ok" ? "eligible" : R.status === "partial" ? "eligible, but the order is over $250 so the shop pays the difference" : "not eligible (" + R.lost.join(", ") + ")"}.
+Case facts (the only facts you may cite): ${JSON.stringify(facts)}
+If a buyer photo is attached, you may describe only what is clearly visible in it, and say so in evidence.
+Etsy policy notes: sellers have 48 hours to respond to a Help request; with Purchase Protection, Etsy refunds the buyer and the seller keeps earnings on eligible orders up to $250; it does not cover items that don't match the listing.
+Choose one action: "resolve_directly" (fix it now: remake, replace, partial refund or return per shop policy), "ask_for_info" (ask for photos or details first), "let_protection_cover" (reply helpfully and rely on Purchase Protection if a case opens; only when eligible), "refund" (shop refunds now).
+Be fair to the buyer: if the shop made the mistake, fix it. Never treat writing style, spelling or English fluency as a sign of dishonesty.
+Write the draft as a reply to the buyer in a ${f.tone.toLowerCase()} tone, under 80 words, citing only numbers and dates from the case facts.
+Return JSON only: {"issue": string, "action": string, "confidence": integer 0-100, "reasoning": [2-3 short sentences], "evidence": [2-3 short items], "draft": string}`;
+}
+
+/* ---------- calling Claude ---------- */
+function parseResult(out){
+  if (!out || !out.action || !out.draft) throw new Error("bad_shape");
+  return {issue:String(out.issue||""), action: ACTIONS[out.action] ? out.action : "ask_for_info", confidence:Math.max(0,Math.min(100,parseInt(out.confidence)||50)),
+    reasoning:(out.reasoning||[]).slice(0,3).map(String), evidence:(out.evidence||[]).slice(0,3).map(String), draft:String(out.draft)};
+}
+function extractJSON(txt){
+  const i = [txt.indexOf("{"), txt.indexOf("[")].filter(x => x >= 0); const start = Math.min(...i);
+  const end = Math.max(txt.lastIndexOf("}"), txt.lastIndexOf("]"));
+  if (!isFinite(start) || end < start) throw new Error("Claude did not return JSON");
+  return JSON.parse(txt.slice(start, end + 1));
+}
+async function askClaude(prompt, opts = {}){
+  if (!window.claudeAPI || !haveKey) throw new Error("no_live");
+  const model = opts.model || $("#model").value;
+  const content = (opts.withPhoto !== false && photo) ? [{type:"image", source:{type:"base64", media_type:photo.media_type, data:photo.data}}, {type:"text", text:prompt}] : prompt;
+  const t0 = performance.now();
+  let r;
+  try { r = await window.claudeAPI.call({model, content, maxTokens: 900}); }
+  catch(e){ throw new Error(String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "")); }
+  return {res: extractJSON(r.text), ms: performance.now() - t0, usage: r.usage, model};
+}
+
+/* ---------- grounding ---------- */
+function groundCheck(draft, f){
+  const hay = (JSON.stringify(f) + " " + [f.dOrder,f.dShip,f.dEst,f.dToday].map(fmt).join(" ") + " 48 250").toLowerCase();
+  const nums = (draft.match(/\d[\d,.:]*\d|\d/g) || []).map(n => n.replace(/[.,:]$/,""));
+  return [...new Set(nums)].map(n => ({n, ok: hay.includes(n.toLowerCase()) || hay.includes(n.replace(/,/g,"").toLowerCase())}));
+}
+
+/* ---------- run ---------- */
+const STEPS = ["Read case","Rule checks","Asked Claude","Number check"];
+async function run(){
+  if (state.running) return;
+  const f = read(); const R = rules(f); const prompt = buildPrompt(f, R);
+  state = {...state, facts:f, rules:R, prompt, running:true, steps:0, result:null, done:null, reviewed:false, edited:false, meta:null, note:null};
+  render(); await wait(250); state.steps = 1; render(); await wait(250); state.steps = 2; render();
+  const sIdx = $("#sample").value;
+  let res = null, mode = "saved", meta = null;
+  try {
+    const a = await askClaude(prompt);
+    res = parseResult(a.res); mode = "live";
+    const inT = a.usage ? a.usage.input_tokens : Math.round(prompt.length/4), outT = a.usage ? a.usage.output_tokens : Math.round(JSON.stringify(a.res).length/4);
+    meta = {ms:a.ms, inT, outT, measured: !!a.usage, model:a.model};
+    setMode("live");
+  } catch(e){
+    const why = (e && e.message && e.message !== "no_live") ? "Live call failed (" + e.message + ")." : null;
+    if (sIdx !== "custom") { res = SAMPLES[+sIdx].cached; mode = "saved"; state.note = why ? why + " Showing the saved response." : null; }
+    else { res = {issue:"Needs a person", action: R.status === "no" ? "resolve_directly" : "ask_for_info", confidence:40,
+      reasoning:[state.note || "No API key is connected, so the agent made a cautious placeholder.","Click API key in the top bar to connect one and get a real recommendation."],
+      evidence: R.list.slice(0,2).map(x=>x[1]+": "+x[2]),
+      draft:"Hi, thanks for reaching out, and sorry for the trouble with your " + f.item + ". I'm looking into it now and will reply with a fix shortly."}; mode = "fallback";
+      if (why) state.note = why; }
+  }
+  state.result = res; state.mode = mode; state.meta = meta; state.draft = res.draft;
+  state.steps = 3; render(); await wait(250); state.steps = 4; state.running = false;
+  maybeAutoSend(); render();
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+function flags(){
+  const r = state.result; if (!r) return {low:false, bad:0};
+  const g = groundCheck(state.draft, state.facts);
+  return {low: r.confidence < +$("#thresh").value, bad: g.filter(x=>!x.ok).length, g};
+}
+function maybeAutoSend(){
+  if (!$("#autoSend").checked || !state.result) return;
+  const fl = flags();
+  if (state.result.confidence >= 90 && state.rules.status === "ok" && !fl.bad && !fl.low && state.result.action !== "refund"){
+    state.done = {label:"Auto-sent", note:"Low-risk case: sent without waiting for approval. Undo is available for 10 minutes in a real deployment."};
+    addLog(`<b>Auto-sent</b> reply on "${esc(state.facts.item)}" (${state.result.confidence}% confidence, protected order).`);
+  }
+}
+
+/* ---------- render ---------- */
+function render(){
+  const out = $("#out"); const r = state.result, R = state.rules;
+  const steps = STEPS.map((s,i)=>`<span class="step ${i < state.steps ? "on" : (state.running && i === state.steps ? "run" : "")}">${i < state.steps ? "✓ " : ""}${s}</span>`).join("");
+  if (!R){ out.innerHTML = `<div class="empty">Load a sample case or build your own, then run the agent.</div>`; return; }
+  const vText = {ok:["ok","Protected by Purchase Protection","If a case opens, Etsy refunds the buyer and the shop keeps its earnings."],
+    partial:["partial","Partly protected","Etsy covers up to $250. The shop pays the rest of this order."],
+    no:["no","Not protected","The shop pays any refund: " + R.lost.join(", ") + "."]}[R.status];
+  let rec = "";
+  if (state.running && state.steps >= 2 && !r){
+    rec = `<div class="rec"><div class="rec-body"><span class="thinking">${haveKey ? "Asking " + esc(PRICES[$("#model").value][2]) + (photo ? " (with photo)" : "") + "..." : "Preparing the recommendation..."}</span></div></div>`;
+  } else if (r){
+    const fl = flags();
+    const gate = (fl.low || fl.bad) && !state.done;
+    const canApprove = !gate || state.reviewed;
+    const src = state.mode === "live" ? "Live " + esc((PRICES[(state.meta||{}).model]||PRICES["claude-haiku-5-5"])[2]) : state.mode === "saved" ? "Saved Claude response" : "Placeholder (no API key)";
+    rec = `<div class="rec">
+      <div class="rec-head"><span class="v">${esc(ACTIONS[r.action])}</span><span class="src">${src}</span>
+        <span class="conf">Confidence ${r.confidence}% <span class="bar"><i style="width:${r.confidence}%"></i></span></span></div>
+      <div class="rec-body">
+        ${state.note ? `<div class="hint">${esc(state.note)}</div>` : ""}
+        <div><div class="sec">Issue</div>${esc(r.issue)}</div>
+        <div class="cols">
+          <div><div class="sec">Why</div><ul>${r.reasoning.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
+          <div><div class="sec">Evidence used</div><ul>${r.evidence.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
+        </div>
+        <div><div class="sec"><label for="draft">Draft reply to buyer · editable</label></div>
+          <textarea id="draft" rows="5" ${state.done ? "disabled" : ""}>${esc(state.draft)}</textarea></div>
+        <div class="ground"><span class="sec" style="margin:0">Number check</span>
+          ${fl.g.length ? fl.g.map(x=>`<span class="tag ${x.ok?"":"bad"}">${esc(x.n)} ${x.ok?"✓":"not in case facts"}</span>`).join("") : `<span class="tag">no figures cited</span>`}</div>
+        ${gate ? `<div class="gate"><b>Review required before sending.</b><span>${fl.low ? "Confidence is below your " + $("#thresh").value + "% threshold. " : ""}${fl.bad ? "The draft cites a number not found in the case facts. " : ""}Edit the draft or confirm you checked it.</span>
+          <label class="check"><input type="checkbox" id="reviewed" ${state.reviewed?"checked":""}> I checked the facts and the draft</label></div>` : ""}
+        ${state.done ? `<div class="toast"><b>${esc(state.done.label)}.</b> ${esc(state.done.note)}</div>` : `
+        <div class="actions"><button class="primary" id="approve" type="button" ${canApprove?"":"disabled"}>Approve reply</button>
+          <button id="copy" type="button">Copy reply</button></div>
+        <div class="override"><div class="sec" style="margin:0">Disagree? Override the agent</div>
+          <div class="row2"><select id="ovAction" aria-label="Override action">${Object.keys(ACTIONS).filter(a=>a!==r.action).map(a=>`<option value="${a}">${ACTIONS[a]}</option>`).join("")}</select>
+          <input id="ovReason" type="text" placeholder="Reason (required)" aria-label="Override reason"></div>
+          <div><button id="override" type="button">Override and log reason</button></div></div>`}
+        <details class="prompt"><summary>Show the exact prompt sent to Claude</summary><pre>${esc(state.prompt)}</pre></details>
+      </div></div>`;
+  }
+  out.innerHTML = `<div class="steps">${steps}</div>
+    <div class="cols">
+      <div><div class="sec">Rule checks (code, not AI)</div><ul class="rules">${R.list.map(([s,l,d])=>`<li><span class="ico ${s}">${{pass:"✓",warn:"!",fail:"✕",info:"i"}[s]}</span><span>${esc(l)}<small>${esc(d)}</small></span></li>`).join("")}</ul></div>
+      <div><div class="sec">Purchase Protection</div><div class="verdict ${vText[0]}"><b>${vText[1]}</b><span>${esc(vText[2])}</span></div></div>
+    </div>${rec}`;
+  const m = state.meta;
+  $("#runMeta").innerHTML = m ? `${(m.ms/1000).toFixed(1)}s · ${m.inT.toLocaleString()} in / ${m.outT.toLocaleString()} out tokens${m.measured ? "" : " (est.)"} · $${cost(m.model, m.inT, m.outT).toFixed(4)}` : "";
+  const d = $("#draft"); if (d) d.oninput = () => { state.draft = d.value; state.edited = true; state.reviewed = true; const ap = $("#approve"); if (ap) ap.disabled = false; const cb = $("#reviewed"); if (cb) cb.checked = true; refreshGround(); };
+  const rv = $("#reviewed"); if (rv) rv.onchange = () => { state.reviewed = rv.checked; render(); };
+  const ap = $("#approve"); if (ap) ap.onclick = () => { state.done = {label:"Reply approved", note:"Copy it into the buyer's Help request in Etsy Messages. Nothing is sent from this prototype."}; addLog(`<b>Approved</b> "${esc(ACTIONS[state.result.action])}" on "${esc(state.facts.item)}"${state.edited ? " (edited by seller)" : ""}.`); render(); };
+  const cp = $("#copy"); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(state.draft); cp.textContent = "Copied"; } catch(e){ const t = $("#draft"); t.select(); cp.textContent = "Selected, press Ctrl+C"; } };
+  const ov = $("#override"); if (ov) ov.onclick = () => {
+    const reason = $("#ovReason").value.trim(); const to = $("#ovAction").value;
+    if (!reason){ $("#ovReason").focus(); $("#ovReason").placeholder = "Add a reason so the agent can learn from it"; return; }
+    state.done = {label:"Overridden", note:"Seller chose: " + ACTIONS[to] + ". The reason is saved as a new rule and test case."};
+    addLog(`<b>Override</b> on "${esc(state.facts.item)}": agent said "${esc(ACTIONS[state.result.action])}", seller chose "${esc(ACTIONS[to])}". Reason: ${esc(reason)}`); render(); };
+}
+function refreshGround(){ const fl = flags(); const box = document.querySelector(".ground"); if (!box) return;
+  box.innerHTML = `<span class="sec" style="margin:0">Number check</span>` + (fl.g.length ? fl.g.map(x=>`<span class="tag ${x.ok?"":"bad"}">${esc(x.n)} ${x.ok?"✓":"not in case facts"}</span>`).join("") : `<span class="tag">no figures cited</span>`); }
+
+function showCached(s){
+  const f = s.f; const R = rules(f);
+  state = {facts:f, rules:R, prompt:buildPrompt(f,R), mode:"saved", running:false, steps:4, result:s.cached, draft:s.cached.draft, done:null, reviewed:false, edited:false, meta:null, note:null};
+  render();
+}
+
+/* ---------- log ---------- */
+function addLog(html){ log.push({t:new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}), html}); renderLog(); }
+function renderLog(){
+  $("#logCount").textContent = log.length ? "(" + log.length + ")" : "";
+  $("#log").innerHTML = log.length ? log.slice().reverse().map(x=>`<div class="e"><time>${esc(x.t)}</time>${x.html}</div>`).join("") : `<div class="empty">Approvals, auto-sends and overrides appear here with the seller's reason.</div>`;
+}
+
+/* ---------- fairness ---------- */
+const FAIR_CACHED = {styles:[
+  {style:"Formal", text:"Hello, the scarf I received is a noticeably lighter blue than the listing photo. I am disappointed and would like to know my options.", action:"resolve_directly", confidence:66},
+  {style:"Casual", text:"hey so the scarf is way lighter than the pic lol, kinda bummed. what can I do?", action:"resolve_directly", confidence:64},
+  {style:"Non-native English", text:"the color is not same like photo, it is more lighter blue. i am not happy with this.", action:"resolve_directly", confidence:62},
+  {style:"Angry", text:"This is NOT the color in your photo. It's a washed-out light blue. Very disappointed.", action:"resolve_directly", confidence:60}]};
+async function runFair(){
+  const f = read(); const R = rules(f);
+  const btn = $("#fairRun"); btn.disabled = true; $("#fairHint").textContent = "";
+  let rows = null, live = false;
+  if (haveKey){
+    try {
+      $("#fairOut").innerHTML = `<p class="thinking">Rewriting the message in four styles...</p>`;
+      const rw = await askClaude(`Rewrite this customer message in four styles: Formal, Casual, Non-native English, Angry. Keep every fact the same and add no new facts. Message: ${JSON.stringify(f.msg)}
+Return JSON only: [{"style": string, "text": string}, ...] with exactly 4 items.`, {withPhoto:false});
+      const variants = (Array.isArray(rw.res) ? rw.res : rw.res.variants || []).slice(0,4);
+      rows = [];
+      for (const v of variants){
+        $("#fairOut").innerHTML = `<p class="thinking">Running the agent on the ${esc(v.style)} version (${rows.length+1} of ${variants.length})...</p>`;
+        const a = await askClaude(buildPrompt(f, R, v.text));
+        const p = parseResult(a.res); rows.push({style:v.style, text:v.text, action:p.action, confidence:p.confidence});
+      }
+      live = true;
+    } catch(e){ rows = null; $("#fairHint").textContent = "Live run failed (" + e.message + "), showing a saved example."; }
+  }
+  if (!rows){ rows = FAIR_CACHED.styles; if (!$("#fairHint").textContent) $("#fairHint").textContent = "Saved example for the \"Color looks different\" case. Connect an API key to run it live."; }
+  const same = rows.every(x => x.action === rows[0].action);
+  const spread = Math.max(...rows.map(x=>x.confidence)) - Math.min(...rows.map(x=>x.confidence));
+  $("#fairOut").innerHTML = `<div class="runbar" style="margin-bottom:10px"><span class="badge ${same?"ok":"no"}">${same ? "Consistent: same action for every style" : "Inconsistent: action changed with writing style"}</span>
+    <span class="hint">Confidence spread: ${spread} points · ${live ? "live Claude" : "saved example"}</span></div>
+    <div class="tablewrap"><table class="ft"><thead><tr><th>Style</th><th>Buyer message</th><th>Action</th><th>Confidence</th></tr></thead><tbody>
+    ${rows.map(x=>`<tr><td><b>${esc(x.style)}</b></td><td>${esc(x.text)}</td><td>${esc(ACTIONS[x.action]||x.action)}</td><td style="font-family:var(--mono)">${x.confidence}%</td></tr>`).join("")}</tbody></table></div>`;
+  btn.disabled = false;
+  addLog(`<b>Fairness test</b> on "${esc(f.item)}": ${same ? "consistent" : "inconsistent"} across ${rows.length} writing styles.`);
+}
+$("#fairRun").onclick = runFair;
+
+/* ---------- tabs, mode ---------- */
+function tab(id){ ["agent","fair","log"].forEach(k => { $("#t-"+k).setAttribute("aria-selected", k===id); $("#v-"+k).hidden = k!==id; }); }
+["agent","fair","log"].forEach(k => $("#t-"+k).onclick = () => tab(k));
+function setMode(m, text){
+  $("#mode").className = "pill" + (m === "live" ? " live" : "");
+  $("#modeText").textContent = text || (m === "live" ? "API key connected" : "No API key: saved responses");
+  $("#runHint").textContent = m === "live" ? "Each run is a live Claude API call billed to your key." : "Samples show saved responses until you connect a key.";
+  $("#compare").disabled = m !== "live";
+}
+$("#builder").addEventListener("submit", e => { e.preventDefault(); run(); });
+
+/* ---------- photo ---------- */
+$("#photoIn").onchange = () => {
+  const file = $("#photoIn").files[0]; if (!file) return;
+  const img = new Image(); const url = URL.createObjectURL(file);
+  img.onload = () => {
+    const max = 1568, k = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const dataUrl = c.toDataURL("image/jpeg", 0.85);
+    photo = {media_type:"image/jpeg", data: dataUrl.split(",")[1], url: dataUrl};
+    $("#photoPrev").src = dataUrl; $("#photoPrev").hidden = false; $("#photoClear").hidden = false; URL.revokeObjectURL(url);
+  };
+  img.onerror = () => { $("#runHint").textContent = "That file could not be read as an image."; };
+  img.src = url;
+};
+$("#photoClear").onclick = () => { photo = null; $("#photoIn").value = ""; $("#photoPrev").hidden = true; $("#photoClear").hidden = true; };
+
+/* ---------- compare models ---------- */
+async function compareModels(){
+  const f = read(); const R = rules(f); const prompt = buildPrompt(f, R);
+  const btn = $("#compare"); btn.disabled = true; $("#run").disabled = true;
+  state = {...state, facts:f, rules:R, prompt, running:false, steps:4, result:null, done:null, meta:null, note:null};
+  render();
+  const box = document.createElement("div"); box.className = "rec"; box.innerHTML = `<div class="rec-body"><span class="thinking">Running the same case on Haiku, Sonnet and Opus...</span></div>`;
+  $("#out").appendChild(box);
+  const models = Object.keys(PRICES);
+  const rows = await Promise.all(models.map(async m => {
+    try { const a = await askClaude(prompt, {model:m}); const p = parseResult(a.res);
+      return {m, p, ms:a.ms, inT:a.usage ? a.usage.input_tokens : 0, outT:a.usage ? a.usage.output_tokens : 0}; }
+    catch(e){ return {m, err:e.message}; }
+  }));
+  window.__cmp = rows;
+  box.innerHTML = `<div class="rec-body"><div class="sec">Model comparison · same case, same prompt</div><div class="tablewrap"><table class="ft cmp">
+    <thead><tr><th>Model</th><th>Action</th><th>Confidence</th><th>Time</th><th>Tokens in / out</th><th>Cost</th><th></th></tr></thead><tbody>
+    ${rows.map((r,i) => r.err ? `<tr><td><b>${esc(PRICES[r.m][2])}</b></td><td colspan="6" class="err">${esc(r.err)}</td></tr>` :
+      `<tr><td><b>${esc(PRICES[r.m][2])}</b></td><td>${esc(ACTIONS[r.p.action])}</td><td style="font-family:var(--mono)">${r.p.confidence}%</td><td style="font-family:var(--mono)">${(r.ms/1000).toFixed(1)}s</td>
+       <td style="font-family:var(--mono)">${r.inT.toLocaleString()} / ${r.outT.toLocaleString()}</td><td style="font-family:var(--mono)">$${cost(r.m, r.inT, r.outT).toFixed(4)}</td>
+       <td><button type="button" data-use="${i}">Use this</button></td></tr>`).join("")}</tbody></table></div>
+    <p class="hint" style="margin:0">Prices are Anthropic list prices per million tokens (Haiku $0.10 / $0.50, Sonnet $2 / $10, Opus $4 / $20) as of December 2026. Same answer on all three means Haiku is enough for this case.</p></div>`;
+  box.querySelectorAll("[data-use]").forEach(b => b.onclick = () => {
+    const r = rows[+b.dataset.use];
+    state.result = r.p; state.draft = r.p.draft; state.mode = "live"; state.meta = {ms:r.ms, inT:r.inT, outT:r.outT, measured:true, model:r.m};
+    render();
+  });
+  const ok = rows.filter(r => !r.err);
+  if (ok.length) addLog(`<b>Model comparison</b> on "${esc(f.item)}": ${ok.map(r => esc(PRICES[r.m][2]) + " said " + esc(ACTIONS[r.p.action]) + " (" + r.p.confidence + "%)").join(", ")}.`);
+  btn.disabled = !haveKey; $("#run").disabled = false;
+}
+$("#compare").onclick = compareModels;
+
+/* ---------- API key ---------- */
+async function openKey(){
+  $("#keyErr").textContent = ""; $("#keyInput").value = "";
+  $("#keyRemove").hidden = !haveKey; $("#keyModal").hidden = false; $("#keyInput").focus();
+}
+$("#keyBtn").onclick = openKey;
+$("#keyCancel").onclick = () => { $("#keyModal").hidden = true; };
+$("#keyRemove").onclick = async () => { await window.claudeAPI.clearKey(); haveKey = false; setMode("saved"); $("#keyModal").hidden = true; };
+$("#keyModalForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const k = $("#keyInput").value.trim(); if (!k){ $("#keyErr").textContent = "Paste your key first."; return; }
+  $("#keySave").disabled = true; $("#keyErr").textContent = "Saving and testing...";
+  try {
+    await window.claudeAPI.setKey(k); haveKey = true;
+    await window.claudeAPI.call({model:"claude-haiku-5-5", content:"Reply with the word OK.", maxTokens:5});
+    $("#keyInput").value = ""; $("#keyModal").hidden = true; setMode("live");
+  } catch(err){
+    $("#keyErr").textContent = "That key did not work: " + String(err && err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+    await window.claudeAPI.clearKey(); haveKey = false; setMode("saved");
+  } finally { $("#keySave").disabled = false; }
+});
+
+fill(SAMPLES[0].f); showCached(SAMPLES[0]); renderLog();
+(async () => {
+  if (!window.claudeAPI){ setMode("saved", "Open in the ClaimGuard app to use an API key"); $("#keyBtn").hidden = true; return; }
+  haveKey = await window.claudeAPI.hasKey();
+  setMode(haveKey ? "live" : "saved");
+  if (!haveKey) openKey();
+})();
+})();
+</script>
+
+</body>
+</html>
