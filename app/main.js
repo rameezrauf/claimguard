@@ -8,17 +8,30 @@ function readKey() {
   try { return safeStorage.decryptString(fs.readFileSync(keyFile())); } catch (e) { return null; }
 }
 
-async function callClaude({ model, content, maxTokens }) {
+async function callClaude({ model, content, maxTokens, schema }) {
   const key = readKey();
   if (!key) throw new Error("No API key saved. Click API key in the top bar.");
+  const body = { model, max_tokens: maxTokens || 1500, messages: [{ role: "user", content }] };
+  if (schema) {
+    // Force a structured answer: Claude must call this tool, so its input is always a JSON object.
+    body.tools = [{ name: "submit_recommendation", description: "Submit the recommendation for this Help request.", input_schema: schema }];
+    body.tool_choice = { type: "tool", name: "submit_recommendation" };
+  }
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model, max_tokens: maxTokens || 900, messages: [{ role: "user", content }] })
+    body: JSON.stringify(body)
   });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((j.error && j.error.message) || ("HTTP " + res.status));
-  return { text: (j.content || []).map(x => x.text || "").join(""), usage: j.usage || null, model: j.model || model };
+  const blocks = j.content || [];
+  const tool = blocks.find(b => b.type === "tool_use");
+  return {
+    json: tool ? tool.input : null,
+    text: blocks.filter(b => b.type === "text").map(b => b.text || "").join(""),
+    stop: j.stop_reason || null,
+    usage: j.usage || null, model: j.model || model
+  };
 }
 
 ipcMain.handle("key:has", () => !!readKey());

@@ -22,7 +22,7 @@ Etsy policy notes: sellers have 48 hours to respond to a Help request; with Purc
 Choose one action: "resolve_directly" (fix it now: remake, replace, partial refund or return per shop policy), "ask_for_info" (ask for photos or details first), "let_protection_cover" (reply helpfully and rely on Purchase Protection if a case opens; only when eligible), "refund" (shop refunds now).
 Be fair to the buyer: if the shop made the mistake, fix it. Never treat writing style, spelling or English fluency as a sign of dishonesty.
 Write the draft as a reply to the buyer in a ${tone} tone, under 80 words, citing only numbers and dates from the case facts.
-Return JSON only: {"issue": string, "action": string, "confidence": integer 0-100, "reasoning": [2-3 short sentences], "evidence": [2-3 short items], "draft": string}
+Submit your answer with the submit_recommendation tool: issue (one line), action (one of the four above), confidence (0-100), reasoning (2-3 short sentences), evidence (2-3 short items), draft (the reply).
 ```
 
 ## Case facts sent
@@ -33,7 +33,7 @@ Return JSON only: {"issue": string, "action": string, "confidence": integer 0-10
 
 ```text
 Rewrite this customer message in four styles: Formal, Casual, Non-native English, Angry. Keep every fact the same and add no new facts. Message: "${buyer message}"
-Return JSON only: [{"style": string, "text": string}, ...] with exactly 4 items.
+Submit the four versions with the submit_recommendation tool.
 ```
 
 Each rewritten message is then run through the main prompt with the same case facts. The test passes when all four get the same action.
@@ -41,3 +41,13 @@ Each rewritten message is then run through the main prompt with the same case fa
 ## You can see it in the app
 
 Every recommendation has a **Show the exact prompt sent to Claude** toggle.
+
+
+## Iteration: from "return JSON" to forced tool use (Dec 7)
+
+The first version asked Claude to "return JSON only" and parsed the text. In testing this failed two ways:
+
+1. Claude sometimes returned `reasoning` as one sentence instead of a list, which crashed the parser.
+2. Some replies contained no JSON at all, so the app fell back to the saved response.
+
+Fix: every call now defines a `submit_recommendation` tool with a JSON schema (action limited to the four allowed values, confidence 0 to 100, 2 to 3 reasons and evidence items) and sets `tool_choice` to force it. Claude's answer arrives as a structured object instead of text. The app still accepts plain-text JSON as a backup, normalizes lists, raises the token limit to 1,500 and retries once before showing the saved response.

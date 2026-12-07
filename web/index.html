@@ -336,14 +336,22 @@ Etsy policy notes: sellers have 48 hours to respond to a Help request; with Purc
 Choose one action: "resolve_directly" (fix it now: remake, replace, partial refund or return per shop policy), "ask_for_info" (ask for photos or details first), "let_protection_cover" (reply helpfully and rely on Purchase Protection if a case opens; only when eligible), "refund" (shop refunds now).
 Be fair to the buyer: if the shop made the mistake, fix it. Never treat writing style, spelling or English fluency as a sign of dishonesty.
 Write the draft as a reply to the buyer in a ${f.tone.toLowerCase()} tone, under 80 words, citing only numbers and dates from the case facts.
-Return JSON only: {"issue": string, "action": string, "confidence": integer 0-100, "reasoning": [2-3 short sentences], "evidence": [2-3 short items], "draft": string}`;
+Return JSON only: {"issue": string, "action": string, "confidence": integer 0-100, "reasoning": [array of 2-3 short strings], "evidence": [array of 2-3 short strings], "draft": string}`;
 }
 
 /* ---------- calling Claude ---------- */
+/* models sometimes return a list as one string, an object, or a list of objects: normalize to up to 3 strings */
+function toList(v){
+  if (v == null) return [];
+  if (typeof v === "string") return v.split(/(?<=[.!?])\s+|\n+/).map(s => s.replace(/^\s*[-•*\d.)]+\s*/, "").trim()).filter(Boolean).slice(0,3);
+  if (Array.isArray(v)) return v.map(x => (x && typeof x === "object") ? Object.values(x).join(": ") : String(x)).map(s => s.trim()).filter(Boolean).slice(0,3);
+  if (typeof v === "object") return Object.values(v).map(String).filter(Boolean).slice(0,3);
+  return [String(v)];
+}
 function parseResult(out){
   if (!out || !out.action || !out.draft) throw new Error("bad_shape");
   return {issue:String(out.issue||""), action: ACTIONS[out.action] ? out.action : "ask_for_info", confidence:Math.max(0,Math.min(100,parseInt(out.confidence)||50)),
-    reasoning:(out.reasoning||[]).slice(0,3).map(String), evidence:(out.evidence||[]).slice(0,3).map(String), draft:String(out.draft)};
+    reasoning:toList(out.reasoning), evidence:toList(out.evidence), draft:String(out.draft)};
 }
 async function askClaude(prompt){
   const t0 = performance.now();

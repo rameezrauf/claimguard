@@ -367,30 +367,56 @@ Etsy policy notes: sellers have 48 hours to respond to a Help request; with Purc
 Choose one action: "resolve_directly" (fix it now: remake, replace, partial refund or return per shop policy), "ask_for_info" (ask for photos or details first), "let_protection_cover" (reply helpfully and rely on Purchase Protection if a case opens; only when eligible), "refund" (shop refunds now).
 Be fair to the buyer: if the shop made the mistake, fix it. Never treat writing style, spelling or English fluency as a sign of dishonesty.
 Write the draft as a reply to the buyer in a ${f.tone.toLowerCase()} tone, under 80 words, citing only numbers and dates from the case facts.
-Return JSON only: {"issue": string, "action": string, "confidence": integer 0-100, "reasoning": [2-3 short sentences], "evidence": [2-3 short items], "draft": string}`;
+Submit your answer with the submit_recommendation tool: issue (one line), action (one of the four above), confidence (0-100), reasoning (2-3 short sentences), evidence (2-3 short items), draft (the reply).`;
 }
 
 /* ---------- calling Claude ---------- */
+/* models sometimes return a list as one string, an object, or a list of objects: normalize to up to 3 strings */
+function toList(v){
+  if (v == null) return [];
+  if (typeof v === "string") return v.split(/(?<=[.!?])\s+|\n+/).map(s => s.replace(/^\s*[-•*\d.)]+\s*/, "").trim()).filter(Boolean).slice(0,3);
+  if (Array.isArray(v)) return v.map(x => (x && typeof x === "object") ? Object.values(x).join(": ") : String(x)).map(s => s.trim()).filter(Boolean).slice(0,3);
+  if (typeof v === "object") return Object.values(v).map(String).filter(Boolean).slice(0,3);
+  return [String(v)];
+}
 function parseResult(out){
   if (!out || !out.action || !out.draft) throw new Error("bad_shape");
   return {issue:String(out.issue||""), action: ACTIONS[out.action] ? out.action : "ask_for_info", confidence:Math.max(0,Math.min(100,parseInt(out.confidence)||50)),
-    reasoning:(out.reasoning||[]).slice(0,3).map(String), evidence:(out.evidence||[]).slice(0,3).map(String), draft:String(out.draft)};
+    reasoning:toList(out.reasoning), evidence:toList(out.evidence), draft:String(out.draft)};
 }
 function extractJSON(txt){
-  const i = [txt.indexOf("{"), txt.indexOf("[")].filter(x => x >= 0); const start = Math.min(...i);
-  const end = Math.max(txt.lastIndexOf("}"), txt.lastIndexOf("]"));
-  if (!isFinite(start) || end < start) throw new Error("Claude did not return JSON");
+  txt = String(txt || "").replace(/```(?:json)?/gi, "");
+  const start = txt.indexOf("{"), end = txt.lastIndexOf("}");
+  if (start < 0 || end < start) throw new Error("Claude did not return JSON");
   return JSON.parse(txt.slice(start, end + 1));
 }
+const RESULT_SCHEMA = {type:"object", properties:{
+  issue:{type:"string"},
+  action:{type:"string", enum:["resolve_directly","ask_for_info","let_protection_cover","refund"]},
+  confidence:{type:"integer", minimum:0, maximum:100},
+  reasoning:{type:"array", items:{type:"string"}, minItems:2, maxItems:3},
+  evidence:{type:"array", items:{type:"string"}, minItems:2, maxItems:3},
+  draft:{type:"string"}}, required:["issue","action","confidence","reasoning","evidence","draft"]};
+const VARIANT_SCHEMA = {type:"object", properties:{variants:{type:"array", minItems:4, maxItems:4,
+  items:{type:"object", properties:{style:{type:"string"}, text:{type:"string"}}, required:["style","text"]}}}, required:["variants"]};
 async function askClaude(prompt, opts = {}){
   if (!window.claudeAPI || !haveKey) throw new Error("no_live");
   const model = opts.model || $("#model").value;
   const content = (opts.withPhoto !== false && photo) ? [{type:"image", source:{type:"base64", media_type:photo.media_type, data:photo.data}}, {type:"text", text:prompt}] : prompt;
   const t0 = performance.now();
-  let r;
-  try { r = await window.claudeAPI.call({model, content, maxTokens: 900}); }
-  catch(e){ throw new Error(String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "")); }
-  return {res: extractJSON(r.text), ms: performance.now() - t0, usage: r.usage, model};
+  let lastErr;
+  for (let attempt = 0; attempt < 2; attempt++) {          // one automatic retry
+    try {
+      const r = await window.claudeAPI.call({model, content, maxTokens: 1500, schema: opts.schema || RESULT_SCHEMA});
+      const res = r.json || extractJSON(r.text);
+      if (r.stop === "max_tokens" && !r.json) throw new Error("reply was cut off");
+      return {res, ms: performance.now() - t0, usage: r.usage, model};
+    } catch(e){
+      lastErr = new Error(String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""));
+      if (/API key|401|403|credit|billing/i.test(lastErr.message)) break;   // retrying won't help
+    }
+  }
+  throw lastErr;
 }
 
 /* ---------- grounding ---------- */
@@ -533,7 +559,7 @@ async function runFair(){
     try {
       $("#fairOut").innerHTML = `<p class="thinking">Rewriting the message in four styles...</p>`;
       const rw = await askClaude(`Rewrite this customer message in four styles: Formal, Casual, Non-native English, Angry. Keep every fact the same and add no new facts. Message: ${JSON.stringify(f.msg)}
-Return JSON only: [{"style": string, "text": string}, ...] with exactly 4 items.`, {withPhoto:false});
+Submit the four versions with the submit_recommendation tool.`, {withPhoto:false, schema: VARIANT_SCHEMA});
       const variants = (Array.isArray(rw.res) ? rw.res : rw.res.variants || []).slice(0,4);
       rows = [];
       for (const v of variants){
