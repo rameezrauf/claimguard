@@ -32,7 +32,8 @@ In a one-person shop, the owner is also the support team. Help requests get answ
 |---|---|
 | Reads the case: order, listing, buyer message, buyer photo, shop policy | Approving every reply before it goes out |
 | Runs Etsy's rules in code and says whether the order is protected | The final decision: resolve, refund, ask for info, or let protection cover it |
-| Asks Claude for a recommendation, with reasons, evidence and confidence | Editing the draft |
+| Investigates as an agent: Claude chooses which tools to call (order, tracking, rules, policy, history, photo) and in what order | Editing the draft |
+| Saves a recommendation with reasons, evidence and confidence | |
 | Drafts a reply to the buyer in the shop's tone | Overriding the agent, with a required reason that is logged |
 | Checks every number in the draft against the case facts | Setting how much the agent can do alone (review threshold, auto-send) |
 
@@ -43,13 +44,17 @@ The boundary between seller and agent can move: a **review threshold** forces re
 - **Case builder** with four sample cases (wrong engraving, "never arrived", hand-dyed color mismatch, damaged order over $250) or your own custom case
 - **Rule checks in code**: 48-hour reply window, processing time, tracking or Etsy label, estimated delivery date, item matches listing, one covered damage case per year, $250 coverage limit, and when the buyer can first open a case
 - **Purchase Protection verdict**: protected, partly protected (over $250), or not protected, with the reasons
+- **Agent loop with tools**: Claude investigates each case by calling seven read-only tools, scoped to that one case, and decides the order itself
+- **Agent trace**: every tool call is listed under the recommendation, including any step the code blocked
+- **Guards in code, not the prompt**: the save tool rejects a recommendation that skips the rule check, relies on Purchase Protection for an unprotected order, or cites numbers that are not in the case
 - **Live Claude recommendation** with action, confidence, reasoning, evidence and an editable draft
 - **Buyer photo reading**: upload a photo (cracked item, wrong engraving) and Claude uses what it can see
 - **Number check**: flags any figure in the draft that isn't in the case facts
 - **Model picker and comparison**: run the same case on Claude Haiku 5.5, Sonnet 5.5 and Opus 5.5 and compare action, confidence, time, real token counts and cost
 - **Fairness test**: rewrites the buyer's message in four styles (formal, casual, non-native English, angry) and checks whether the recommendation changes
-- **Decision log**: every approval, auto-send, override reason, comparison and fairness result
-- **Show the exact prompt** sent to Claude, for transparency
+- **Evaluation tab**: 20 labeled Help requests with known acceptable actions, scored per model on correct action, number check, rule-guard catches, tool calls and cost, with repeats
+- **Decision log**: every approval, auto-send, override reason, comparison, fairness and evaluation result. Approvals and overrides also feed the agent's `get_shop_history` tool
+- **Show the agent's instructions and tools**, for transparency
 
 | Model comparison | Fairness test |
 |---|---|
@@ -100,6 +105,8 @@ codesign --force --deep --sign - dist/ClaimGuard-darwin-arm64/ClaimGuard.app
 
 Open `web/index.html` in any browser. Paste an API key in the top bar for live runs; without one, the sample cases use saved Claude responses. This version has no model comparison or photo upload.
 
+The browser version still uses the earlier single-call design. The agent loop, trace and Evaluation tab are in the Mac app.
+
 ### API key
 
 ClaimGuard calls the [Claude API](https://platform.claude.com/docs/en/api/overview) with your own Anthropic API key (create one in the Anthropic Console under API keys).
@@ -113,19 +120,31 @@ ClaimGuard calls the [Claude API](https://platform.claude.com/docs/en/api/overvi
 
 ```mermaid
 flowchart LR
-    A[Help request<br/>case builder] --> B[Rule engine<br/>Etsy policy, in code]
-    B --> C[Claude API<br/>Haiku / Sonnet / Opus]
-    C --> D[Number check<br/>draft vs case facts]
-    D --> E{Seller review}
+    A[Help request<br/>buyer message] --> B{Claude agent loop}
+    B -->|calls| T1[get_order]
+    B -->|calls| T2[get_tracking]
+    B -->|calls| T3[check_protection_rules<br/>Etsy policy in code]
+    B -->|calls| T4[get_shop_policy / get_shop_history]
+    B -->|calls| T5[view_buyer_photo]
+    T1 & T2 & T3 & T4 & T5 -->|results| B
+    B --> S[save_recommendation<br/>guards in code]
+    S -->|blocked: fix and retry| B
+    S --> E{Seller review}
     E -->|approve or edit| F[Reply copied to Etsy Messages]
-    E -->|override + reason| G[Decision log<br/>becomes new rule or test case]
-    B -. protection verdict .-> E
+    E -->|override + reason| G[Decision log<br/>read back by get_shop_history]
 ```
 
-1. **Rules first.** Deterministic checks decide everything the rules can decide, including the Purchase Protection verdict. Claude never overrules them.
-2. **Claude for judgment.** Claude gets the rule results, the case facts and the shop policy, and returns structured JSON: issue, action, confidence, reasoning, evidence and a draft reply.
-3. **Number check.** Every number in the draft must appear in the case facts, or the draft is flagged for review.
-4. **Seller decides.** Below the review threshold, or with any flag, approval is locked until the seller edits the draft or confirms they checked it.
+| Step | What happens | Who does it |
+|---|---|---|
+| 1. Intake | A buyer's Help request arrives (case builder) | Person |
+| 2. Investigate | Claude calls tools to read the order, tracking, shop policy, shop history and photo, in the order it chooses | Agent |
+| 3. Check rules | Purchase Protection checks: 48-hour window, ship time, tracking, delivery estimate, listing match, damage limit, $250 cap | Code, called by the agent |
+| 4. Recommend | Action, confidence, reasons, evidence and a draft, saved through a fixed schema | Agent |
+| 5. Guard | The save tool rejects a recommendation that skips the rule check, relies on protection for an unprotected order, or cites numbers not in the case | Code |
+| 6. Decide | Approve, edit or override with a reason | Person |
+| 7. Act | Reply copied into Etsy Messages; decision logged | Person and code |
+
+The agent's power is limited by code, not by the prompt: all seven tools are read-only and tied to the one case, and none can send a message or move money. Auto-send is the only thing the agent can do alone, it is off by default, and it only applies to protected orders at 90%+ confidence with no flags.
 
 More detail: [docs/architecture.md](docs/architecture.md) · [docs/prompt-design.md](docs/prompt-design.md) · [docs/testing.md](docs/testing.md)
 
@@ -150,7 +169,7 @@ Anthropic list prices per million tokens (December 2026):
 | Claude Sonnet 5.5 | $2 | $10 |
 | Claude Opus 5.5 | $4 | $20 |
 
-A typical case is about 2,000 input tokens and 250 output tokens, which works out to well under a cent on Haiku. **Compare models** shows the measured tokens and cost for each run. Source: [Claude API pricing](https://platform.claude.com/docs/en/about-claude/pricing).
+An agent run makes several Claude calls (usually 3 to 5 turns), so a case is roughly 8,000 to 15,000 input tokens and a few hundred output tokens: about $0.001 to $0.002 on Haiku and about $0.02 to $0.04 on Sonnet. **Compare models** and the **Evaluation** tab show the measured tokens and cost for each run. Source: [Claude API pricing](https://platform.claude.com/docs/en/about-claude/pricing).
 
 ## Responsible design
 

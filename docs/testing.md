@@ -9,6 +9,7 @@
 | Model comparison | Same case on Haiku 5.5, Sonnet 5.5 and Opus 5.5 | Record results below |
 | Fairness | Fairness test tab: one message in four writing styles | Record results below |
 | User testing | 2 Etsy sellers (see the process book) | Record results below |
+| Evaluation | Evaluation tab: 20 labeled cases, scored per model, with repeats | Record results below |
 
 ## Results to record
 
@@ -29,6 +30,14 @@ Fill these from real runs in the app (Compare models and Fairness test tabs). Th
 |---|---|---|---|---|---|
 | Wrong name engraved | | | | | |
 | Color looks different | | | | | |
+
+### Evaluation (20 labeled cases)
+
+Run it in the app's **Evaluation** tab, then click **Copy results as a table** and paste the table here. Suggested run: Haiku and Sonnet, 3 repeats (about $1 to $2 in total).
+
+The cases cover: clean protected cases, cases that lose protection (no tracking, late shipping, missed reply window, damage limit used, missing delivery estimate, item doesn't match), a buyer's own personalization mistake, a vague damage report that needs photos, a change of mind, a trick message that tries to instruct the agent, and the same facts in a non-native English and an angry version.
+
+[paste results here]
 
 ### Failure cases
 

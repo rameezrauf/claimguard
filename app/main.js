@@ -34,6 +34,20 @@ async function callClaude({ model, content, maxTokens, schema }) {
   };
 }
 
+// Agent loop: one Messages API turn with tools. The renderer runs the loop and the tools; this only talks to Anthropic.
+async function callMessages({ model, system, messages, tools, tool_choice, maxTokens }) {
+  const key = readKey();
+  if (!key) throw new Error("No API key saved. Click API key in the top bar.");
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({ model, system, messages, tools, tool_choice, max_tokens: maxTokens || 1500 })
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((j.error && j.error.message) || ("HTTP " + res.status));
+  return { content: j.content || [], stop: j.stop_reason || null, usage: j.usage || null, model: j.model || model };
+}
+
 ipcMain.handle("key:has", () => !!readKey());
 ipcMain.handle("key:set", async (_e, key) => {
   if (!safeStorage.isEncryptionAvailable()) throw new Error("macOS Keychain encryption is not available.");
@@ -45,6 +59,7 @@ ipcMain.handle("key:set", async (_e, key) => {
 });
 ipcMain.handle("key:clear", () => { try { fs.unlinkSync(keyFile()); } catch (e) {} return true; });
 ipcMain.handle("claude:call", (_e, payload) => callClaude(payload));
+ipcMain.handle("claude:messages", (_e, payload) => callMessages(payload));
 
 function createWindow() {
   const win = new BrowserWindow({
